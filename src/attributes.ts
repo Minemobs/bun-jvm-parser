@@ -1,6 +1,4 @@
-import type { Between, ByteReader, ArrayWithLength, u1, u2, u4, ConstantPool, ConstantUtf8Info } from "./index";
-
-export type Attributes = Array<AttributeInfo & Record<string, unknown>>;
+import type { Between, ByteReader, ArrayWithLength, u1, u2, u4, ConstantPool, ConstantUtf8Info } from "../index";
 
 export function parseAttributes(br: ByteReader, count: number, constantPool: ConstantPool): Attributes {
   const attributes: Attributes = [];
@@ -80,7 +78,7 @@ function readCodeAttribute(br: ByteReader, constantPool: ConstantPool, { attribu
 }
 
 function readInnerClassAttribute(br: ByteReader, { attributeNameIndex, attributeLength }: Attributes[number]): InnerClassesAttribute {
-  const numberOfClasses = br.getUint8();
+  const numberOfClasses = br.getUint16();
   const classes: Classes[] = [];
   for (let i = 0; i < numberOfClasses; i++) {
     classes.push({
@@ -394,7 +392,7 @@ function readBootstrapMethodsAttribute(br: ByteReader, { attributeNameIndex, att
   };
 }
 
-function readMethodParametersAttribute(br: ByteReader, { attributeNameIndex, attributeLength }: Attributes[number]): MethodParameters {
+function readMethodParametersAttribute(br: ByteReader, { attributeNameIndex, attributeLength }: Attributes[number]): MethodParametersAttribute {
   const parametersCount = br.getUint8();
   const parameters: Parameters[] = [];
   for (let i = 0; i < parametersCount; i++) {
@@ -421,7 +419,7 @@ function readRecordAttribute(br: ByteReader, constantPool: ConstantPool, { attri
     const descriptorIndex = br.getUint16();
     const attributesCount = br.getUint16();
     const attributes: Attributes = [];
-    for (let j = 0; j < componentsCount - 1; j++) {
+    for (let j = 0; j < attributesCount; j++) {
       attributes.push(readAttribute(br, constantPool));
     }
     components.push({
@@ -518,90 +516,115 @@ export function readAttribute(br: ByteReader, constantPool: ConstantPool): Attri
   const obj: Attributes[number] = { attributeNameIndex: nameIndex, attributeLength: length };
   const name = Buffer.from((constantPool[nameIndex - 1] as ConstantUtf8Info).bytes).toString("utf8");
   switch (name) {
-    case "ConstantValue":
+    case "ConstantValue": {
       (obj as ConstantValueAttribute).constantValueIndex = br.getUint16();
       break;
-    case "Code":
+    }
+    case "Code": {
       return readCodeAttribute(br, constantPool, obj);
-    case "StackMapTable":
+    }
+    case "StackMapTable": {
       const smtAttribute = obj as StackMapTableAttribute;
       smtAttribute.numberOfEntries = br.getUint16();
       smtAttribute.entries = [];
       for (let i = 0; i < smtAttribute.numberOfEntries; i++) smtAttribute.entries.push(readStackMapFrame(br));
       break;
-    case "Exceptions":
+    }
+    case "Exceptions": {
       const excAttribute = obj as ExceptionsAttribute;
       excAttribute.numberOfExceptions = br.getUint16();
       excAttribute.exceptionIndexTable = br.getUint16s(excAttribute.numberOfExceptions);
       break;
-    case "InnerClasses":
+    }
+    case "InnerClasses": {
       return readInnerClassAttribute(br, obj);
-    case "EnclosingMethod":
+    }
+    case "EnclosingMethod": {
       const encAttribute = obj as EnclosingMethodAttribute;
       encAttribute.classIndex = br.getUint16();
       encAttribute.methodIndex = br.getUint16();
       break;
-    case "Synthetic":
+    }
+    case "Synthetic": {
       break;
-    case "Signature":
+    }
+    case "Signature": {
       //TODO: read jvms8.pdf#%5B%7B%22num%22%3A906%2C%22gen%22%3A0%7D%2C%7B%22name%22%3A%22XYZ%22%7D%2C72%2C146%2Cnull%5D
       const sigAttribute = obj as SignatureAttribute;
       sigAttribute.signatureIndex = br.getUint16();
       break;
-    case "SourceFile":
+    }
+    case "SourceFile": {
       const souAttribute = obj as SourceFileAttribute;
       souAttribute.sourceFileIndex = br.getUint16();
       break;
-    case "SourceDebugExtension":
+    }
+    case "SourceDebugExtension": {
       const sdeAttribute = obj as SourceDebugExtensionAttribute;
       sdeAttribute.debugExtension = br.getUint8s(obj.attributeLength);
       break;
-    case "LineNumberTable":
+    }
+    case "LineNumberTable": {
       return readLineNumberTableAttribute(br, obj);
-    case "LocalVariableTable":
+    }
+    case "LocalVariableTable": {
       return readLocalVariableTableAttribute(br, obj);
-    case "LocalVariableTypeTable":
+    }
+    case "LocalVariableTypeTable": {
       return readLocalVariableTypeTableAttribute(br, obj);
-    case "Deprecated":
+    }
+    case "Deprecated": {
       return obj;
+    }
     case "RuntimeVisibleAnnotations":
+    // The parsing code is the same, this is why we are using the same function
+    case "RuntimeInvisibleAnnotations": {
       return readRuntimeVisibleAnnotationsAttribute(br, obj);
-    case "RuntimeInvisibleAnnotations":
-      // The parsing code is the same, this is why we are using the same function
-      return readRuntimeVisibleAnnotationsAttribute(br, obj);
-    case "RuntimeVisibleParameterAnnotations":
+    }
+    case "RuntimeVisibleParameterAnnotations": {
       return readRuntimeVisibleParameterAnnotationsAttribute(br, obj);
-    case "RuntimeInvisibleParameterAnnotations":
+    }
+    case "RuntimeInvisibleParameterAnnotations": {
       return readRuntimeVisibleParameterAnnotationsAttribute(br, obj);
-    case "RuntimeVisibleTypeAnnotations":
+    }
+    case "RuntimeVisibleTypeAnnotations": {
       return readRuntimeVisibleTypeAnnotationsAttribute(br, obj);
-    case "RuntimeInvisibleTypeAnnotations":
+    }
+    case "RuntimeInvisibleTypeAnnotations": {
       return readRuntimeVisibleTypeAnnotationsAttribute(br, obj);
-    case "AnnotationDefault":
+    }
+    case "AnnotationDefault": {
       return readAnnotationDefaultAttribute(br, obj);
-    case "BootstrapMethods":
+    }
+    case "BootstrapMethods": {
       return readBootstrapMethodsAttribute(br, obj);
-    case "MethodParameters":
+    }
+    case "MethodParameters": {
       return readMethodParametersAttribute(br, obj);
-    case "Record":
+    }
+    case "Record": {
       return readRecordAttribute(br, constantPool, obj);
-    case "NestHost":
+    }
+    case "NestHost": {
       const nhAttr = obj as NestHostAttribute;
       nhAttr.hostClassIndex = br.getUint16();
       break;
+    }
     case "NestMembers":
-    case "PermittedSubclasses":
-      const nmAttr = obj as NestMembersAttribute;
+    case "PermittedSubclasses": {
+      const nmAttr = obj as NestMembersAttribute | PermittedSubclassesAttribute;
       nmAttr.numberOfClasses = br.getUint16();
       nmAttr.classes = br.getUint16s(nmAttr.numberOfClasses);
       break;
+    }
     case "Module":
       return readModuleAttribute(br, constantPool, obj);
-    case "ModulePackages":
+    case "ModulePackages": {
       const mpAttr = obj as ModulePackagesAttribute;
       mpAttr.packageCount = br.getUint16();
       mpAttr.packageIndex = br.getUint16s(mpAttr.packageCount);
       break;
+    }
     case "ModuleMainClass":
       return { attributeNameIndex: nameIndex, attributeLength: length, mainClassIndex: br.getUint16() } as ModuleMainClassAttribute;
     default:
@@ -714,7 +737,7 @@ type BootstrapMethodsAttribute = AttributeInfo & {
   bootstrapMethods: BootstrapMethods[];
 };
 
-type MethodParameters = AttributeInfo & {
+type MethodParametersAttribute = AttributeInfo & {
   parametersCount: u1;
   parameters: Parameters[];
 };
@@ -800,6 +823,41 @@ type RecordComponentInfo = {
   attributes: AttributeInfo[];
 }
 
+export type Attributes = Array<
+  AttributeInfo &
+  (
+    ConstantValueAttribute
+    | CodeAttribute
+    | StackMapTableAttribute
+    | ExceptionsAttribute
+    | InnerClassesAttribute
+    | EnclosingMethodAttribute
+    | SyntheticAttribute
+    | SignatureAttribute
+    | SourceFileAttribute
+    | SourceDebugExtensionAttribute
+    | LineNumberTableAttribute
+    | LocalVariableTableAttribute
+    | LocalVariableTypeTableAttribute
+    | DeprecatedAttribute
+    | RuntimeVisibleAnnotationsAttribute
+    | RuntimeInvisibleAnnotationsAttribute
+    | RuntimeVisibleParameterAnnotationsAttribute
+    | RuntimeInvisibleParameterAnnotationsAttribute
+    | RuntimeVisibleTypeAnnotationsAttribute
+    | RuntimeInvisibleTypeAnnotationsAttribute
+    | AnnotationDefaultAttribute
+    | BootstrapMethodsAttribute
+    | NestHostAttribute
+    | NestMembersAttribute
+    | PermittedSubclassesAttribute
+    | RecordAttribute
+    | MethodParametersAttribute
+    | {}
+  )
+>;
+
+// Other
 type Parameters = {
   nameIndex: u2;
   accessFlags: u2;
