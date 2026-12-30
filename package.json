@@ -1,6 +1,7 @@
 {
   "name": "bun-jvm-parser",
-  "module": "index.ts",
+  "version": "0.0.1",
+  "module": "src/index.ts",
   "type": "module",
   "devDependencies": {
     "@types/bun": "^1.2.1",
