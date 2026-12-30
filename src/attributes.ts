@@ -78,7 +78,7 @@ function readCodeAttribute(br: ByteReader, constantPool: ConstantPool, { attribu
 }
 
 function readInnerClassAttribute(br: ByteReader, { attributeNameIndex, attributeLength }: Attributes[number]): InnerClassesAttribute {
-  const numberOfClasses = br.getUint8();
+  const numberOfClasses = br.getUint16();
   const classes: Classes[] = [];
   for (let i = 0; i < numberOfClasses; i++) {
     classes.push({
@@ -419,7 +419,7 @@ function readRecordAttribute(br: ByteReader, constantPool: ConstantPool, { attri
     const descriptorIndex = br.getUint16();
     const attributesCount = br.getUint16();
     const attributes: Attributes = [];
-    for (let j = 0; j < componentsCount - 1; j++) {
+    for (let j = 0; j < attributesCount; j++) {
       attributes.push(readAttribute(br, constantPool));
     }
     components.push({

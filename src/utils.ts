@@ -48,7 +48,7 @@ export function methodAccessFlagsToString(flags: number): string[] {
   if((flags & 0x0080) !== 0) flagsArray.push("ACC_VARARGS");
   if((flags & 0x0100) !== 0) flagsArray.push("ACC_NATIVE");
   if((flags & 0x0400) !== 0) flagsArray.push("ACC_ABSTRACT");
-  if((flags & 0x0400) !== 0) flagsArray.push("ACC_STRICT");
+  if((flags & 0x0800) !== 0) flagsArray.push("ACC_STRICT");
   if((flags & 0x1000) !== 0) flagsArray.push("ACC_SYNTHETIC");
   return flagsArray;
 }
